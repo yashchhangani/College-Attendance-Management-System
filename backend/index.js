@@ -1,123 +1,73 @@
-// index.js
-const express = require('express');
-const mysql = require('mysql2');
-const cors = require('cors');
-const app = express();
+const express = require("express");
+const mysql = require("mysql2");
+const cors = require("cors");
 
+const app = express();
+const PORT = 5000; // 👈 frontend should call http://localhost:5000
+
+// Middleware
 app.use(cors());
 app.use(express.json());
 
-// ------------------- Database connection -------------------
+// ✅ MySQL connection
 const db = mysql.createConnection({
-  host: 'localhost',
-  user: 'root',           // your MySQL username
-  password: 'your_root_password', // your MySQL password
-  database: 'attendance_db'
+  host: "localhost",
+  user: "root",             // 👈 change if you use another MySQL user
+  password: "Yash@0805", // 👈 replace with your MySQL password
+  database: "attendance_db" // 👈 replace with your DB name
 });
 
-db.connect(err => {
-  if (err) throw err;
-  console.log('Database connected successfully!');
+// ✅ Connect to DB
+db.connect((err) => {
+  if (err) {
+    console.error("❌ Database connection failed:", err);
+    return;
+  }
+  console.log("✅ Database connected successfully!");
 });
 
-// ------------------- Routes -------------------
+// ======================= ROUTES ======================= //
 
-// Login
-app.post('/login', (req, res) => {
+// Default test route
+app.get("/", (req, res) => {
+  res.send("Backend server is running...");
+});
+
+// 🔹 LOGIN route
+app.post("/login", (req, res) => {
   const { username, password } = req.body;
+
   db.query(
-    'SELECT * FROM users WHERE username = ? AND password = ?',
+    "SELECT * FROM users WHERE username = ? AND password = ?",
     [username, password],
     (err, results) => {
-      if (err) return res.status(500).json({ error: err });
-      if (results.length === 0) return res.status(401).json({ message: 'Invalid credentials' });
-      res.json({ user: results[0] });
-    }
-  );
-});
-
-// Get all classes (admin) or teacher-specific classes
-app.get('/classes', (req, res) => {
-  const { teacher_id } = req.query;
-  let query = 'SELECT * FROM classes';
-  let params = [];
-
-  if (teacher_id) {
-    query += ' WHERE teacher_id = ?';
-    params.push(teacher_id);
-  }
-
-  db.query(query, params, (err, results) => {
-    if (err) return res.status(500).json({ error: err });
-    res.json(results);
-  });
-});
-
-// Get students (optionally by class)
-app.get('/students', (req, res) => {
-  const { class_id } = req.query;
-  let query = 'SELECT * FROM students';
-  let params = [];
-
-  if (class_id) {
-    query += ' WHERE class_id = ?';
-    params.push(class_id);
-  }
-
-  db.query(query, params, (err, results) => {
-    if (err) return res.status(500).json({ error: err });
-    res.json(results);
-  });
-});
-
-// Get all attendance with student names
-app.get('/attendance', (req, res) => {
-  const query = `
-    SELECT a.id, a.date, a.status, s.name AS student_name
-    FROM attendance a
-    LEFT JOIN students s ON a.student_id = s.id
-  `;
-  db.query(query, (err, results) => {
-    if (err) return res.status(500).json({ error: err });
-    res.json(results);
-  });
-});
-
-// Mark attendance
-app.post('/attendance', (req, res) => {
-  const { student_id, date, status } = req.body;
-
-  db.query(
-    'SELECT * FROM attendance WHERE student_id = ? AND date = ?',
-    [student_id, date],
-    (err, results) => {
-      if (err) return res.status(500).json({ error: err });
-
-      if (results.length > 0) {
-        db.query(
-          'UPDATE attendance SET status = ? WHERE student_id = ? AND date = ?',
-          [status, student_id, date],
-          (err2) => {
-            if (err2) return res.status(500).json({ error: err2 });
-            res.json({ message: 'Attendance updated successfully!' });
-          }
-        );
-      } else {
-        db.query(
-          'INSERT INTO attendance (student_id, date, status) VALUES (?, ?, ?)',
-          [student_id, date, status],
-          (err2) => {
-            if (err2) return res.status(500).json({ error: err2 });
-            res.json({ message: 'Attendance marked successfully!' });
-          }
-        );
+      if (err) {
+        console.error("❌ Database error:", err);
+        return res.status(500).json({ error: "Server error" });
       }
+
+      if (results.length === 0) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+
+      const user = results[0];
+
+      res.json({
+        message: "Login successful",
+        user: {
+          id: user.id,
+          username: user.username,
+          role: user.role,
+          student_id: user.student_id,
+        },
+      });
     }
   );
 });
 
-// ------------------- Start server -------------------
-const PORT = 5000;
+// ======================================================= //
+
+// Start server
 app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
+  console.log(`🚀 Server running on http://localhost:${PORT}`);
 });
