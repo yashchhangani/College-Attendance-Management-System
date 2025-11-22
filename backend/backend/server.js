@@ -1,3 +1,4 @@
+// backend/server.js
 const express = require("express");
 const mysql = require("mysql2");
 const cors = require("cors");
@@ -6,66 +7,51 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// ✅ MySQL connection
+// ✅ Connect to MySQL
 const db = mysql.createConnection({
   host: "localhost",
-  user: "root",            // 👈 your MySQL username
-  password: "yourpassword", // 👈 replace with your MySQL password
-  database: "attendance_db", // 👈 replace with your DB name
+  user: "root",
+  password: "Yash@0805",  // use your MySQL password
+  database: "attendance_db",
 });
 
-// ✅ Connect to DB
 db.connect((err) => {
   if (err) {
-    console.error("❌ MySQL connection error:", err);
-    return;
+    console.error("Database connection failed:", err);
+  } else {
+    console.log("Database connected successfully!");
   }
-  console.log("✅ Connected to MySQL Database");
 });
 
-// ======================= ROUTES ======================= //
-
-// 🔹 Default route
-app.get("/", (req, res) => {
-  res.send("Backend server is running...");
-});
-
-// 🔹 LOGIN route
-app.post("/login", (req, res) => {
+// ✅ Login route (works for both students and teachers)
+app.post("/users/login", (req, res) => {
   const { username, password } = req.body;
 
-  db.query(
-    "SELECT * FROM users WHERE username = ? AND password = ?",
-    [username, password],
-    (err, results) => {
-      if (err) {
-        console.error("❌ Database error:", err);
-        return res.status(500).json({ error: "Server error" });
-      }
+  // Check in students table first
+  const studentSql = "SELECT 'student' AS role, * FROM students WHERE name = ? AND password = ?";
+  db.query(studentSql, [username, password], (err, studentResults) => {
+    if (err) return res.status(500).send({ success: false, message: "Database error", error: err });
 
-      if (results.length === 0) {
-        return res.status(401).json({ error: "Invalid credentials" });
-      }
-
-      const user = results[0];
-
-      res.json({
-        message: "Login successful",
-        user: {
-          id: user.id,
-          username: user.username,
-          role: user.role,
-          student_id: user.student_id,
-        },
-      });
+    if (studentResults.length > 0) {
+      return res.json({ success: true, user: studentResults[0] });
     }
-  );
+
+    // If not found in students, check teachers table
+    const teacherSql = "SELECT 'teacher' AS role, * FROM teachers WHERE name = ? AND password = ?";
+    db.query(teacherSql, [username, password], (err2, teacherResults) => {
+      if (err2) return res.status(500).send({ success: false, message: "Database error", error: err2 });
+
+      if (teacherResults.length > 0) {
+        return res.json({ success: true, user: teacherResults[0] });
+      }
+
+      // Not found in either
+      res.status(401).json({ success: false, message: "Invalid credentials" });
+    });
+  });
 });
 
-// ======================================================= //
-
 // ✅ Start server
-const PORT = 5000; // 👈 frontend must call http://localhost:5000
-app.listen(PORT, () => {
-  console.log(`🚀 Server running on http://localhost:${PORT}`);
+app.listen(5000, () => {
+  console.log("Server running on port 5000");
 });
